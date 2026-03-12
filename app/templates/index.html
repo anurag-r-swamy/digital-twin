@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Twin Self-Healing Demo</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100vh; display: flex; overflow: hidden; }
+        
+        /* Left Panel: The Real World App */
+        #real-world {
+            width: 60%;
+            background-color: #f4f4f9;
+            border-right: 2px solid #ccc;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        
+        header { background-color: #333; color: white; padding: 1rem; }
+        .hero { background-color: #007bff; color: white; padding: 2rem; text-align: center; }
+        .products { display: flex; flex-wrap: wrap; padding: 1rem; gap: 1rem; justify-content: center; }
+        .product-card { background: white; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); width: 200px; }
+        .product-card h3 { margin-top: 0; }
+        .btn { background: #28a745; color: white; border: none; padding: 0.5rem 1rem; cursor: pointer; border-radius: 4px; }
+        
+        /* Right Panel: Digital Twin Dashboard */
+        #digital-twin {
+            width: 40%;
+            background-color: #1e1e1e;
+            color: #0f0;
+            font-family: 'Consolas', 'Courier New', monospace;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            box-shadow: inset 5px 0 10px rgba(0,0,0,0.5);
+        }
+        
+        h2 { border-bottom: 1px solid #0f0; padding-bottom: 0.5rem; margin-top: 0; }
+        
+        .metric-box {
+            border: 1px solid #333;
+            background: #252526;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+        
+        .metric-label { color: #ccc; font-size: 0.9rem; }
+        .metric-value { font-size: 1.5rem; font-weight: bold; }
+        
+        .status-healthy { color: #0f0; }
+        .status-degraded { color: #ffcc00; }
+        .status-critical { color: #f00; }
+        
+        #log-window {
+            flex-grow: 1;
+            background: black;
+            border: 1px solid #333;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+        
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #333; padding-bottom: 2px; }
+        .log-time { color: #888; margin-right: 10px; }
+        
+        .controls { display: flex; gap: 10px; }
+        .control-btn {
+            flex: 1;
+            padding: 10px;
+            background: #333;
+            color: white;
+            border: 1px solid #555;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .control-btn:hover { background: #444; }
+        .control-btn.danger { border-color: #d9534f; color: #d9534f; }
+        .control-btn.danger:hover { background: #d9534f; color: white; }
+
+        /* Overlay for visual feedback */
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 60%; height: 100%;
+            background: rgba(255,0,0,0.1); pointer-events: none; opacity: 0; transition: opacity 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LEFT: Real World Website -->
+    <div id="real-world">
+        <div id="overlay"></div>
+        <header>
+            <h1>ShopStream</h1>
+            <p>Modern E-Commerce Platform</p>
+        </header>
+        
+        <div class="hero">
+            <h2>Summer Sale is Live!</h2>
+            <p>Up to 50% off on all electronics.</p>
+        </div>
+        
+        <div class="products">
+            <!-- Simulated Products -->
+            <div class="product-card"><h3>Smartphone X</h3><p>$999</p><button class="btn">Buy Now</button></div>
+            <div class="product-card"><h3>Laptop Pro</h3><p>$1299</p><button class="btn">Buy Now</button></div>
+            <div class="product-card"><h3>Headphones</h3><p>$199</p><button class="btn">Buy Now</button></div>
+            <div class="product-card"><h3>Smart Watch</h3><p>$299</p><button class="btn">Buy Now</button></div>
+            <div class="product-card"><h3>Camera 4K</h3><p>$899</p><button class="btn">Buy Now</button></div>
+            <div class="product-card"><h3>Tablet Air</h3><p>$599</p><button class="btn">Buy Now</button></div>
+        </div>
+        
+        <div style="padding: 2rem; text-align: center; color: #666;">
+            <p>Simulating user traffic and transactions...</p>
+        </div>
+    </div>
+
+    <!-- RIGHT: Digital Twin Dashboard -->
+    <div id="digital-twin">
+        <h2>DIGITAL TWIN MONITOR</h2>
+        
+        <div class="metric-box">
+            <div class="metric-label">SYSTEM STATUS</div>
+            <div class="metric-value" id="status-display">CONNECTING...</div>
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <div class="metric-box" style="flex: 1;">
+                <div class="metric-label">CPU LOAD</div>
+                <div class="metric-value" id="cpu-display">0%</div>
+            </div>
+            <div class="metric-box" style="flex: 1;">
+                <div class="metric-label">MEMORY</div>
+                <div class="metric-value" id="mem-display">0 MB</div>
+            </div>
+        </div>
+        
+        <div class="metric-box">
+            <div class="metric-label">ACTIVE WORKERS (SCALING)</div>
+            <div class="metric-value" id="workers-display">0</div>
+        </div>
+
+        <h3>TWIN ACTIVITY LOG</h3>
+        <div id="log-window">
+            <!-- Logs go here -->
+        </div>
+
+        <h3>INJECT FAULTS</h3>
+        <div class="controls">
+            <button class="control-btn danger" onclick="injectFault('spike_traffic')">⚡ Traffic Spike</button>
+            <button class="control-btn danger" onclick="injectFault('memory_leak')">💧 Memory Leak</button>
+        </div>
+    </div>
+
+    <script>
+        const logWindow = document.getElementById('log-window');
+        
+        function addLog(message, type='info') {
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            const time = new Date().toLocaleTimeString();
+            div.innerHTML = `<span class="log-time">[${time}]</span> ${message}`;
+            if (type === 'alert') div.style.color = '#ffcc00';
+            if (type === 'action') div.style.color = '#00ccff';
+            logWindow.prepend(div);
+        }
+
+        async function updateMetrics() {
+            try {
+                const response = await fetch('/metrics');
+                const data = await response.json();
+                
+                // Update UI
+                document.getElementById('cpu-display').innerText = data.cpu_usage.toFixed(1) + '%';
+                document.getElementById('mem-display').innerText = data.memory_usage + ' MB';
+                document.getElementById('workers-display').innerText = data.workers;
+                
+                const statusEl = document.getElementById('status-display');
+                statusEl.innerText = data.status;
+                statusEl.className = 'metric-value ' + (
+                    data.status === 'HEALTHY' ? 'status-healthy' : 
+                    data.status === 'DEGRADED' ? 'status-degraded' : 'status-critical'
+                );
+
+                // Visual feedback on left side
+                const overlay = document.getElementById('overlay');
+                if (data.status !== 'HEALTHY') {
+                    overlay.style.opacity = 1;
+                } else {
+                    overlay.style.opacity = 0;
+                }
+
+            } catch (e) {
+                console.error("Error fetching metrics", e);
+            }
+        }
+
+        async function fetchLogs() {
+            try {
+                const response = await fetch('/twin_logs');
+                const logs = await response.json();
+                if (logs.length > 0) {
+                    logs.forEach(log => addLog(log.message, log.type));
+                }
+            } catch (e) {
+                console.error("Error fetching logs", e);
+            }
+        }
+
+        async function injectFault(action) {
+            addLog(`User injecting fault: ${action}...`, 'alert');
+            await fetch('/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            });
+        }
+
+        // Poll every second
+        setInterval(updateMetrics, 1000);
+        setInterval(fetchLogs, 1000);
+    </script>
+</body>
+</html>

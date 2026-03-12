@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopStream - Premium Electronics</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #1e293b;
+            --accent: #f59e0b;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+        
+        body { 
+            margin: 0; 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc; 
+            color: #334155;
+            transition: filter 0.3s;
+        }
+        
+        /* Performance Degradation Simulation Classes */
+        body.laggy {
+            cursor: progress;
+        }
+        body.laggy .product-card {
+            opacity: 0.7;
+            transition: opacity 2s ease-in-out; /* Simulate slow rendering */
+        }
+        body.laggy .btn {
+            cursor: not-allowed;
+            background-color: #94a3b8;
+        }
+        
+        /* Header */
+        header { 
+            background-color: white; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); 
+            padding: 1rem 2rem; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            position: sticky; 
+            top: 0; 
+            z-index: 100;
+        }
+        .logo { font-weight: 600; font-size: 1.5rem; color: var(--primary); display: flex; align-items: center; gap: 0.5rem; }
+        nav a { color: var(--secondary); text-decoration: none; margin-left: 2rem; font-weight: 500; transition: color 0.2s; }
+        nav a:hover { color: var(--primary); }
+        
+        /* Hero Section */
+        .hero { 
+            background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1600&q=80'); 
+            background-size: cover; 
+            background-position: center; 
+            color: white; 
+            padding: 6rem 2rem; 
+            text-align: center; 
+        }
+        .hero h2 { font-size: 3rem; margin: 0 0 1rem 0; }
+        .hero p { font-size: 1.2rem; opacity: 0.9; }
+        
+        /* Alert Banner */
+        #system-alert {
+            display: none;
+            background-color: var(--danger);
+            color: white;
+            text-align: center;
+            padding: 0.75rem;
+            font-weight: 600;
+            animation: slideDown 0.3s ease-out;
+        }
+        @keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+        /* Products Grid */
+        .container { max-width: 1200px; margin: 0 auto; padding: 3rem 2rem; }
+        .section-title { font-size: 1.8rem; margin-bottom: 2rem; color: var(--secondary); }
+        
+        .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2rem; }
+        
+        .product-card { 
+            background: white; 
+            border-radius: 12px; 
+            overflow: hidden; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); 
+            transition: transform 0.2s, box-shadow 0.2s; 
+            display: flex;
+            flex-direction: column;
+        }
+        .product-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        
+        .product-img { 
+            height: 200px; 
+            width: 100%; 
+            object-fit: cover; 
+            background-color: #e2e8f0;
+        }
+        
+        .product-info { padding: 1.5rem; flex-grow: 1; display: flex; flex-direction: column; }
+        .product-title { font-weight: 600; font-size: 1.1rem; margin: 0 0 0.5rem 0; }
+        .product-desc { font-size: 0.9rem; color: #64748b; margin-bottom: 1rem; flex-grow: 1; }
+        .product-price { font-size: 1.25rem; color: var(--secondary); font-weight: 700; margin-bottom: 1rem; }
+        
+        .btn { 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            padding: 0.75rem; 
+            border-radius: 8px; 
+            font-weight: 600; 
+            cursor: pointer; 
+            width: 100%; 
+            transition: background 0.2s; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn:hover { background: #1d4ed8; }
+        
+        /* Spinner */
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid #ffffff;
+            border-bottom-color: transparent;
+            border-radius: 50%;
+            display: none;
+            animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Simulation Controls (Floating) */
+        .sim-panel { 
+            position: fixed; 
+            bottom: 2rem; 
+            right: 2rem; 
+            background: white; 
+            padding: 1.5rem; 
+            border-radius: 12px; 
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); 
+            width: 250px;
+            z-index: 1000;
+            border: 1px solid #e2e8f0;
+        }
+        .sim-panel h4 { margin: 0 0 1rem 0; color: var(--secondary); }
+        .sim-btn { 
+            display: block; 
+            width: 100%; 
+            margin-bottom: 0.75rem; 
+            padding: 0.75rem; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: 500; 
+            transition: transform 0.1s;
+        }
+        .sim-btn:active { transform: scale(0.98); }
+        .btn-traffic { background-color: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; }
+        .btn-traffic:hover { background-color: #ffedd5; }
+        .btn-crash { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fee2e2; }
+        .btn-crash:hover { background-color: #fee2e2; }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            background-color: #f1f5f9;
+            color: #64748b;
+            margin-top: 1rem;
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="system-alert">⚠️ High Server Load Detected - Experience may be degraded</div>
+
+    <header>
+        <div class="logo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            ShopStream
+        </div>
+        <nav>
+            <a href="#">New Arrivals</a>
+            <a href="#">Laptops</a>
+            <a href="#">Audio</a>
+            <a href="#">Accessories</a>
+            <a href="#">Cart (0)</a>
+        </nav>
+    </header>
+    
+    <div class="hero">
+        <h2>Future Tech, Today.</h2>
+        <p>Experience the next generation of consumer electronics.</p>
+    </div>
+    
+    <div class="container">
+        <h3 class="section-title">Trending Products</h3>
+        <div class="products">
+            <!-- Product 1 -->
+            <div class="product-card">
+                <img src="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=500&q=60" class="product-img" alt="Smartphone">
+                <div class="product-info">
+                    <h3 class="product-title">ProPhone 15</h3>
+                    <p class="product-desc">The most advanced display ever in a smartphone.</p>
+                    <div class="product-price">$999</div>
+                    <button class="btn" onclick="addToCart(this)">
+                        <span class="btn-text">Add to Cart</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Product 2 -->
+            <div class="product-card">
+                <img src="https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=500&q=60" class="product-img" alt="Laptop">
+                <div class="product-info">
+                    <h3 class="product-title">UltraBook Air</h3>
+                    <p class="product-desc">Power meets portability in our thinnest design.</p>
+                    <div class="product-price">$1,299</div>
+                    <button class="btn" onclick="addToCart(this)">
+                        <span class="btn-text">Add to Cart</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Product 3 -->
+            <div class="product-card">
+                <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=500&q=60" class="product-img" alt="Headphones">
+                <div class="product-info">
+                    <h3 class="product-title">Sonic Bass Pro</h3>
+                    <p class="product-desc">Immersive noise cancelling with 40h battery life.</p>
+                    <div class="product-price">$199</div>
+                    <button class="btn" onclick="addToCart(this)">
+                        <span class="btn-text">Add to Cart</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Product 4 -->
+            <div class="product-card">
+                <img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=500&q=60" class="product-img" alt="Watch">
+                <div class="product-info">
+                    <h3 class="product-title">FitTrack Elite</h3>
+                    <p class="product-desc">Monitor your health metrics in real-time.</p>
+                    <div class="product-price">$299</div>
+                    <button class="btn" onclick="addToCart(this)">
+                        <span class="btn-text">Add to Cart</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+            </div>
+            
+             <!-- Product 5 -->
+             <div class="product-card">
+                <img src="https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=500&q=60" class="product-img" alt="Camera">
+                <div class="product-info">
+                    <h3 class="product-title">CineCam 4K</h3>
+                    <p class="product-desc">Cinema quality video in a compact body.</p>
+                    <div class="product-price">$899</div>
+                    <button class="btn" onclick="addToCart(this)">
+                        <span class="btn-text">Add to Cart</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+            </div>
+
+             <!-- Product 6 -->
+             <div class="product-card">
+                <img src="https://images.unsplash.com/photo-1593640408182-31c70c8268f5?auto=format&fit=crop&w=500&q=60" class="product-img" alt="Monitor">
+                <div class="product-info">
+                    <h3 class="product-title">ViewMaster 32"</h3>
+                    <p class="product-desc">Color accurate 4K display for creators.</p>
+                    <div class="product-price">$599</div>
+                    <button class="btn" onclick="addToCart(this)">
+                        <span class="btn-text">Add to Cart</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulation Controls -->
+    <div class="sim-panel">
+        <h4>⚡ Chaos Engineering</h4>
+        <button class="sim-btn btn-traffic" onclick="simulateLoad()">
+            Generate Traffic Spike
+            <div style="font-size:0.8em; opacity:0.8">Simulates random users</div>
+        </button>
+        <button class="sim-btn btn-crash" onclick="simulateCrash()">
+            Inject DB Latency
+            <div style="font-size:0.8em; opacity:0.8">Simulates slow queries</div>
+        </button>
+        
+        <div class="status-badge" id="sys-status">
+            System: Checking...
+        </div>
+        <div style="text-align:center; margin-top:10px;">
+            <a href="/dashboard" target="_blank" style="color:var(--primary); text-decoration:none; font-size:0.9rem; font-weight:600;">Open Digital Twin &rarr;</a>
+        </div>
+    </div>
+
+    <script>
+        let currentLatency = 0;
+
+        async function addToCart(btn) {
+            const spinner = btn.querySelector('.spinner');
+            const text = btn.querySelector('.btn-text');
+            
+            // UI Feedback
+            text.style.display = 'none';
+            spinner.style.display = 'block';
+            btn.disabled = true;
+
+            // Simulate Network Request based on System Health
+            // If system is degraded, this takes longer
+            const delay = Math.max(500, currentLatency * 5); 
+            
+            await new Promise(r => setTimeout(r, delay));
+
+            // Reset UI
+            spinner.style.display = 'none';
+            text.style.display = 'block';
+            text.innerText = "Added!";
+            btn.style.backgroundColor = "var(--success)";
+            
+            setTimeout(() => {
+                text.innerText = "Add to Cart";
+                btn.disabled = false;
+                btn.style.backgroundColor = "";
+            }, 2000);
+        }
+
+        async function simulateLoad() {
+            await fetch('/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'spike_traffic' })
+            });
+            alert("Traffic Spike Injected! Watch the site slow down.");
+        }
+
+        async function simulateCrash() {
+            await fetch('/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'db_lag' })
+            });
+            alert("Database Lag Injected! 'Add to Cart' will be slow.");
+        }
+
+        // Poll System Health to update UI state
+        setInterval(async () => {
+            try {
+                const res = await fetch('/metrics');
+                const data = await res.json();
+                
+                currentLatency = data.database_latency;
+                
+                const statusBadge = document.getElementById('sys-status');
+                statusBadge.innerText = `System: ${data.status}`;
+                
+                // Visual Degradation Logic
+                if (data.status !== 'HEALTHY' || data.cpu_usage > 80) {
+                    document.body.classList.add('laggy');
+                    document.getElementById('system-alert').style.display = 'block';
+                    statusBadge.style.backgroundColor = '#fee2e2';
+                    statusBadge.style.color = '#b91c1c';
+                } else {
+                    document.body.classList.remove('laggy');
+                    document.getElementById('system-alert').style.display = 'none';
+                    statusBadge.style.backgroundColor = '#dcfce7';
+                    statusBadge.style.color = '#15803d';
+                }
+                
+            } catch(e) {}
+        }, 1000);
+    </script>
+</body>
+</html>
+
+        // Simple status check for footer
+        setInterval(async () => {
+            try {
+                const res = await fetch('/metrics');
+                const data = await res.json();
+                document.getElementById('sys-status').innerText = data.status;
+                document.getElementById('sys-status').style.color = data.status === 'HEALTHY' ? '#0f0' : 'red';
+            } catch(e) {}
+        }, 2000);
+    </script>
+</body>
+</html>

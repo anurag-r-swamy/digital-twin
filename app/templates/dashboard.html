@@ -1,0 +1,289 @@
+<!--python digital-twin-demo/run_demo.py-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Twin Monitor</title>
+    <style>
+        body { margin: 0; font-family: 'Consolas', 'Courier New', monospace; background-color: #1e1e1e; color: #0f0; height: 100vh; display: flex; flex-direction: column; }
+        
+        header { background-color: #333; color: white; padding: 1rem; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+        h1 { margin: 0; font-size: 1.5rem; }
+        
+        .dashboard { display: flex; flex: 1; padding: 1rem; gap: 1rem; }
+        
+        .panel { background: #252526; border: 1px solid #333; padding: 1rem; border-radius: 4px; flex: 1; display: flex; flex-direction: column; }
+        .panel h2 { margin-top: 0; border-bottom: 1px solid #0f0; padding-bottom: 0.5rem; font-size: 1.2rem; color: #0f0; }
+        
+        .metric-row { display: flex; justify-content: space-between; margin-bottom: 1rem; align-items: center; }
+        .metric-label { color: #ccc; }
+        .metric-value { font-size: 1.5rem; font-weight: bold; }
+        
+        .bar-container { background: #333; height: 20px; width: 100%; border-radius: 10px; overflow: hidden; margin-top: 5px; }
+        .bar-fill { height: 100%; background: #0f0; width: 0%; transition: width 0.5s, background 0.5s; }
+        
+        #log-window { flex: 1; background: black; border: 1px solid #333; padding: 10px; overflow-y: auto; font-size: 0.9rem; font-family: monospace; }
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #333; padding-bottom: 2px; }
+        .log-time { color: #888; margin-right: 10px; }
+        
+        .status-healthy { color: #0f0; }
+        .status-degraded { color: #ffcc00; }
+        .status-critical { color: #f00; }
+
+        .twin-model { border: 1px dashed #818080; padding: 10px; margin-top: 10px; color: #ccc; font-size: 0.8rem; }
+        
+        /* Recovery Metrics Styles */
+        .recovery-panel { background: linear-gradient(135deg, #252526 0%, #333 100%); border: 2px solid #ffcc00; }
+        .recovery-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+        .recovery-stat { background: rgba(40, 40, 40, 0.5); padding: 10px; border-radius: 8px; text-align: center; }
+        .recovery-stat-label { font-size: 0.75rem; color: #ccc; text-transform: uppercase; }
+        .recovery-stat-value { font-size: 1.3rem; font-weight: bold; color: #ffcc00; }
+        .live-timer { background: #f00; padding: 15px; border-radius: 8px; text-align: center; animation: pulse 1s infinite; }
+        .live-timer.idle { background: rgba(15, 255, 15, 0.2); animation: none; }
+        .timer-value { font-size: 2rem; font-weight: bold; color: #fff; }
+        .timer-label { font-size: 0.8rem; color: rgba(255,255,255,0.7); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .incident-history { max-height: 120px; overflow-y: auto; margin-top: 10px; font-size: 0.8rem; }
+        .incident-item { display: flex; justify-content: space-between; padding: 5px; border-bottom: 1px solid #333; }
+        .incident-time { color: #ffcc00; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>DIGITAL TWIN MONITORING SYSTEM</h1>
+        <div>Target: ShopStream Production</div>
+    </header>
+    
+    <div class="dashboard">
+        <!-- Left: Real-Time Metrics -->
+        <div class="panel" style="flex: 1;">
+            <h2>REAL-TIME TELEMETRY</h2>
+            
+            <div class="metric-row">
+                <div>
+                    <div class="metric-label">SYSTEM STATUS</div>
+                    <div class="metric-value" id="status-display">CONNECTING...</div>
+                </div>
+            </div>
+
+            <div class="metric-row" style="display:block;">
+                <div class="metric-label">CPU LOAD</div>
+                <div class="metric-value" id="cpu-val">0%</div>
+                <div class="bar-container"><div class="bar-fill" id="cpu-bar"></div></div>
+            </div>
+
+            <div class="metric-row" style="display:block;">
+                <div class="metric-label">MEMORY USAGE</div>
+                <div class="metric-value" id="mem-val">0 MB</div>
+                <div class="bar-container"><div class="bar-fill" id="mem-bar"></div></div>
+            </div>
+
+            <div class="metric-row" style="display:block;">
+                <div class="metric-label">DB LATENCY</div>
+                <div class="metric-value" id="db-val">0 ms</div>
+                <div class="bar-container"><div class="bar-fill" id="db-bar"></div></div>
+            </div>
+
+            <div class="metric-row" style="display:block;">
+                <div class="metric-label">ACTIVE USERS / CONNECTIONS</div>
+                <div class="metric-value" id="connections-val">0</div>
+                <div class="bar-container"><div class="bar-fill" id="connections-bar"></div></div>
+            </div>
+            
+            <div class="metric-row">
+                <div>
+                    <div class="metric-label">ACTIVE WORKERS</div>
+                    <div class="metric-value" id="workers-val">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle: Twin Analysis -->
+        <div class="panel" style="flex: 1;">
+            <h2>TWIN MODEL ANALYSIS</h2>
+            <div class="twin-model">
+                <strong>MODEL PARAMETERS:</strong><br>
+                Max CPU: 80%<br>
+                Max Memory: 1000 MB<br>
+                Max Latency: 200 ms
+            </div>
+            <div id="analysis-output" style="margin-top: 1rem; color: #fff;">
+                Analyzing system behavior...
+            </div>
+        </div>
+
+        <!-- Recovery Metrics Panel -->
+        <div class="panel recovery-panel" style="flex: 1;">
+            <h2 style="color: #ffcc00;">RECOVERY TIME METRICS</h2>
+            
+            <!-- Live Recovery Timer -->
+            <div id="live-timer" class="live-timer idle">
+                <div class="timer-label">CURRENT RECOVERY TIME</div>
+                <div class="timer-value" id="current-timer">--:--</div>
+            </div>
+            
+            <!-- Recovery Statistics -->
+            <div class="recovery-stats">
+                <div class="recovery-stat">
+                    <div class="recovery-stat-label">Total Incidents</div>
+                    <div class="recovery-stat-value" id="total-incidents">0</div>
+                </div>
+                <div class="recovery-stat">
+                    <div class="recovery-stat-label">Avg Recovery</div>
+                    <div class="recovery-stat-value" id="avg-recovery">--</div>
+                </div>
+                <div class="recovery-stat">
+                    <div class="recovery-stat-label">Min Recovery</div>
+                    <div class="recovery-stat-value" id="min-recovery">--</div>
+                </div>
+                <div class="recovery-stat">
+                    <div class="recovery-stat-label">Max Recovery</div>
+                    <div class="recovery-stat-value" id="max-recovery">--</div>
+                </div>
+            </div>
+            
+            <!-- Recent Incidents -->
+            <div style="margin-top: 10px; color: #888; font-size: 0.8rem;">RECENT INCIDENTS:</div>
+            <div class="incident-history" id="incident-history">
+                <div style="color: #555;">No incidents recorded yet</div>
+            </div>
+        </div>
+
+        <!-- Right: Logs & Actions -->
+        <div class="panel" style="flex: 1.5;">
+            <h2>SELF-HEALING LOGS</h2>
+            <div id="log-window"></div>
+        </div>
+    </div>
+
+    <script>
+        const logWindow = document.getElementById('log-window');
+        
+        function addLog(message, type='info') {
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            const time = new Date().toLocaleTimeString();
+            div.innerHTML = `<span class="log-time">[${time}]</span> ${message}`;
+            if (type === 'alert') div.style.color = '#f00';
+            if (type === 'action') div.style.color = 'rgb(28, 23, 184)';
+            logWindow.prepend(div);
+        }
+
+        async function updateMetrics() {
+            try {
+                const response = await fetch('/metrics');
+                const data = await response.json();
+                
+                // Update Values
+                document.getElementById('cpu-val').innerText = data.cpu_usage.toFixed(1) + '%';
+                document.getElementById('mem-val').innerText = data.memory_usage + ' MB';
+                document.getElementById('db-val').innerText = data.database_latency + ' ms';
+                document.getElementById('workers-val').innerText = data.workers;
+                document.getElementById('connections-val').innerText = data.active_connections + ' users';
+                
+                // Update Bars
+                document.getElementById('cpu-bar').style.width = data.cpu_usage + '%';
+                document.getElementById('cpu-bar').style.background = data.cpu_usage > 80 ? '#f00' : '#0f0';
+                
+                document.getElementById('mem-bar').style.width = (data.memory_usage / 2000 * 100) + '%';
+                
+                document.getElementById('db-bar').style.width = (data.database_latency / 1000 * 100) + '%';
+                document.getElementById('db-bar').style.background = data.database_latency > 200 ? '#f00' : '#0f0';
+                
+                // Connections bar - 300 as max for visualization
+                document.getElementById('connections-bar').style.width = (data.active_connections / 300 * 100) + '%';
+                document.getElementById('connections-bar').style.background = data.active_connections > 150 ? '#f00' : '#0f0';
+
+                // Status
+                const statusEl = document.getElementById('status-display');
+                statusEl.innerText = data.status;
+                statusEl.className = 'metric-value ' + (
+                    data.status === 'HEALTHY' ? 'status-healthy' : 
+                    data.status === 'DEGRADED' ? 'status-degraded' : 'status-critical'
+                );
+
+                // Analysis Text
+                const analysisEl = document.getElementById('analysis-output');
+                if (data.status === 'HEALTHY' && data.database_latency < 200) {
+                    analysisEl.innerHTML = "<span style='color:#0f0'>System operating within normal parameters.</span>";
+                } else {
+                    analysisEl.innerHTML = "<span style='color:#f00'>DEVIATION DETECTED. Calculating recovery plan...</span>";
+                }
+
+            } catch (e) {
+                console.error("Error fetching metrics", e);
+            }
+        }
+
+        async function fetchLogs() {
+            try {
+                const response = await fetch('/twin_logs');
+                const logs = await response.json();
+                if (logs.length > 0) {
+                    logs.forEach(log => addLog(log.message, log.type));
+                }
+            } catch (e) {
+                console.error("Error fetching logs", e);
+            }
+        }
+
+        setInterval(updateMetrics, 1000);
+        setInterval(fetchLogs, 1000);
+        
+        // Recovery Metrics Functions
+        function formatTime(seconds) {
+            if (seconds === null || seconds === undefined) return '--';
+            if (seconds < 60) return seconds.toFixed(1) + 's';
+            const mins = Math.floor(seconds / 60);
+            const secs = (seconds % 60).toFixed(0);
+            return `${mins}:${secs.padStart(2, '0')}`;
+        }
+        
+        async function updateRecoveryMetrics() {
+            try {
+                const response = await fetch('/recovery_metrics');
+                const data = await response.json();
+                
+                // Update statistics
+                document.getElementById('total-incidents').innerText = data.total_incidents;
+                document.getElementById('avg-recovery').innerText = formatTime(data.avg_recovery_time);
+                document.getElementById('min-recovery').innerText = formatTime(data.min_recovery_time);
+                document.getElementById('max-recovery').innerText = formatTime(data.max_recovery_time);
+                
+                // Update live timer
+                const timerEl = document.getElementById('live-timer');
+                const timerValueEl = document.getElementById('current-timer');
+                
+                if (data.is_recovering) {
+                    timerEl.classList.remove('idle');
+                    timerValueEl.innerText = formatTime(data.current_incident_duration);
+                } else {
+                    timerEl.classList.add('idle');
+                    if (data.last_recovery_time !== null) {
+                        timerValueEl.innerText = formatTime(data.last_recovery_time);
+                    } else {
+                        timerValueEl.innerText = '--:--';
+                    }
+                }
+                
+                // Update incident history
+                const historyEl = document.getElementById('incident-history');
+                if (data.recent_incidents && data.recent_incidents.length > 0) {
+                    historyEl.innerHTML = data.recent_incidents.reverse().map(inc => `
+                        <div class="incident-item">
+                            <span>${inc.anomaly_type}</span>
+                            <span class="incident-time">${formatTime(inc.recovery_time)}</span>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error("Error fetching recovery metrics", e);
+            }
+        }
+        
+        setInterval(updateRecoveryMetrics, 500);
+    </script>
+</body>
+</html>
